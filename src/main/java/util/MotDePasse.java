@@ -34,7 +34,7 @@ public final class MotDePasse {
         byte[] sel = Base64.getDecoder().decode(parties[1]);
         byte[] attendu = Base64.getDecoder().decode(parties[2]);
         byte[] calcule = deriver(motDePasse.toCharArray(), sel, iterations);
-        return MessageDigest.isEqual(attendu, calcule);
+        return MessageDigest.isEqual(attendu, calcule); // comparaison en temps constant
     }
 
     private static byte[] deriver(char[] mdp, byte[] sel, int iterations) {

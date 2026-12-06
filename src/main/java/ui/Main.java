@@ -1,31 +1,37 @@
 package ui;
 
-import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import dao.UtilisateurDaoJdbc;
+import modele.IdentifiantsInvalidesException;
+import modele.RegleMetierException;
+import modele.Utilisateur;
+import service.CompteService;
 import util.ConnectionPool;
-import util.MotDePasse;
 
-/** Point d'entree provisoire : verifie la connexion MySQL, le pool et le hachage. */
+/** Point d'entree provisoire : demonstration inscription / connexion (EF-01) en attendant l'interface graphique. */
 public class Main {
 
-    public static void main(String[] args) throws Exception {
-        ConnectionPool pool = ConnectionPool.getInstance();
-        System.out.println("Pool cree : " + pool.getLibres() + "/" + pool.getTaille() + " connexions libres");
+    public static void main(String[] args) {
+        CompteService comptes = new CompteService(new UtilisateurDaoJdbc());
+        String email = "test" + System.currentTimeMillis() + "@exemple.sn";
+        try {
+            Utilisateur u = comptes.inscrire("Awa Diop", email, "motdepasse1", "770000000");
+            System.out.println("Inscription OK : id=" + u.getId() + ", role=" + u.getRole());
 
-        try (Connection c = pool.obtenir();
-             Statement st = c.createStatement();
-             ResultSet rs = st.executeQuery("SELECT valeur FROM parametre WHERE cle = 'commission_defaut'")) {
-            if (rs.next()) {
-                System.out.println("Commission par defaut en base : " + rs.getString(1));
+            Utilisateur connecte = comptes.connecter(email, "motdepasse1");
+            System.out.println("Connexion OK : " + connecte.getNom());
+
+            try {
+                comptes.connecter(email, "mauvais");
+            } catch (IdentifiantsInvalidesException e) {
+                System.out.println("Mauvais mot de passe refuse : " + e.getMessage());
             }
-            System.out.println("Pendant l'emprunt : " + pool.getLibres() + " libres");
+            try {
+                comptes.inscrire("Awa Diop", email, "motdepasse1", null);
+            } catch (RegleMetierException e) {
+                System.out.println("Doublon refuse : " + e.getMessage());
+            }
+        } finally {
+            ConnectionPool.getInstance().fermer();
         }
-        System.out.println("Apres close()     : " + pool.getLibres() + " libres");
-
-        String hash = MotDePasse.hacher("secret123");
-        System.out.println("Hash : " + hash);
-        System.out.println("Bon mot de passe   : " + MotDePasse.verifier("secret123", hash));
-        System.out.println("Mauvais mot de passe : " + MotDePasse.verifier("autre", hash));
     }
 }

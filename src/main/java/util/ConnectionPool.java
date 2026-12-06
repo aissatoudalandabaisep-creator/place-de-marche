@@ -1,13 +1,13 @@
 package util;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
 
 /**
  * Pool de connexions ecrit a la main (BlockingQueue).
@@ -71,6 +71,15 @@ public final class ConnectionPool {
             Thread.currentThread().interrupt();
             throw new SQLException("Attente de connexion interrompue", e);
         }
+    }
+
+    /** Ferme reellement toutes les connexions libres (a appeler a l'arret de l'application). */
+    public synchronized void fermer() {
+        Connection c;
+        while ((c = libres.poll()) != null) {
+            try { c.close(); } catch (SQLException ignore) { }
+        }
+        instance = null;
     }
 
     public int getTaille() { return taille; }
