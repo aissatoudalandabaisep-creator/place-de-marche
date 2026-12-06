@@ -1,0 +1,189 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+enum Role { CLIENT\nVENDEUR\nADMIN }
+enum StatutBoutique { EN_ATTENTE\nVALIDEE\nSUSPENDUE }
+enum EtatOffre { NEUF\nOCCASION }
+enum TypeMouvement { ENTREE\nSORTIE\nRESERVATION\nLIBERATION\nAJUSTEMENT }
+enum StatutCommande { EN_ATTENTE_PAIEMENT\nPAYEE\nEXPIREE\nANNULEE\nLIVREE }
+enum StatutSousCommande { EN_ATTENTE\nPAYEE\nEN_PREPARATION\nEXPEDIEE\nLIVREE\nANNULEE }
+enum StatutPaiement { INITIE\nREUSSI\nECHOUE\nREMBOURSE }
+enum TypeEvenement { PREPAREE\nEXPEDIEE\nEN_TRANSIT\nLIVREE\nECHEC }
+
+class Utilisateur {
+  -id: Long
+  -nom: String
+  -email: String
+  -motDePasseHash: String
+  -telephone: String
+  -role: Role
+  -dateCreation: LocalDateTime
+  +verifierMotDePasse(mdp: String): boolean
+}
+
+class Adresse {
+  -id: Long
+  -libelle: String
+  -ligne1: String
+  -ville: String
+  -pays: String
+  -parDefaut: boolean
+}
+
+class Boutique {
+  -id: Long
+  -nom: String
+  -description: String
+  -coordonneesReversement: String
+  -statut: StatutBoutique
+  -tauxCommission: BigDecimal
+  +valider()
+  +suspendre()
+  +reactiver()
+}
+
+class Categorie {
+  -id: Long
+  -nom: String
+  -tauxCommission: BigDecimal
+}
+
+class Produit {
+  -id: Long
+  -nom: String
+  -description: String
+  -marque: String
+  -attributs: Map<String,String>
+  -dateCreation: LocalDateTime
+}
+
+class Offre {
+  -id: Long
+  -prix: BigDecimal
+  -etat: EtatOffre
+  -stockPhysique: int
+  -stockReserve: int
+  -seuilAlerte: int
+  -active: boolean
+  -version: int
+  +stockDisponible(): int
+  +reserver(q: int)
+  +liberer(q: int)
+  +confirmerSortie(q: int)
+}
+
+class MouvementStock {
+  -id: Long
+  -type: TypeMouvement
+  -quantite: int
+  -dateMouvement: LocalDateTime
+}
+
+class Panier {
+  -id: Long
+  +ajouter(o: Offre, q: int)
+  +retirer(o: Offre)
+  +total(): BigDecimal
+}
+
+class LignePanier {
+  -quantite: int
+}
+
+class Commande {
+  -id: Long
+  -statut: StatutCommande
+  -total: BigDecimal
+  -dateCreation: LocalDateTime
+  +calculerTotal(): BigDecimal
+  +estExpiree(): boolean
+  +peutEtreAnnulee(): boolean
+  +recalculerStatut()
+}
+
+class SousCommande {
+  -id: Long
+  -statut: StatutSousCommande
+  -sousTotal: BigDecimal
+  +changerStatut(s: StatutSousCommande)
+}
+
+class LigneCommande {
+  -id: Long
+  -quantite: int
+  -prixUnitaire: BigDecimal
+  -tauxCommission: BigDecimal
+  -commission: BigDecimal
+  -netVendeur: BigDecimal
+  +calculerCommission()
+}
+
+class Paiement {
+  -id: Long
+  -idTransaction: String
+  -montant: BigDecimal
+  -statut: StatutPaiement
+  -datePaiement: LocalDateTime
+}
+
+class Expedition {
+  -id: Long
+  -transporteur: String
+  -numeroSuivi: String
+}
+
+class EvenementSuivi {
+  -id: Long
+  -type: TypeEvenement
+  -dateEvenement: LocalDateTime
+  -commentaire: String
+}
+
+class Avis {
+  -id: Long
+  -note: int
+  -commentaire: String
+  -dateAvis: LocalDateTime
+}
+
+' Associations
+Utilisateur "1" o-- "0..*" Adresse
+Utilisateur "1" -- "0..1" Boutique : possède >
+Utilisateur "1" -- "0..1" Panier
+Utilisateur "1" -- "0..*" Commande : passe >
+Categorie "0..1" <-- "0..*" Categorie : parent
+Categorie "1" -- "0..*" Produit
+Produit "1" -- "0..*" Offre : est vendu via >
+Boutique "1" -- "0..*" Offre : publie >
+Offre "1" *-- "0..*" MouvementStock
+Panier "1" *-- "0..*" LignePanier
+LignePanier "0..*" --> "1" Offre
+Commande "1" *-- "1..*" SousCommande : découpée par vendeur
+Boutique "1" -- "0..*" SousCommande
+SousCommande "1" *-- "1..*" LigneCommande
+LigneCommande "0..*" --> "1" Offre
+Commande "1" -- "0..*" Paiement
+Commande "0..*" --> "1" Adresse : livrée à
+SousCommande "1" -- "0..1" Expedition
+Expedition "1" *-- "0..*" EvenementSuivi
+LigneCommande "1" -- "0..1" Avis
+Avis "0..*" --> "1" Offre
+
+' Enums
+Utilisateur ..> Role
+Boutique ..> StatutBoutique
+Offre ..> EtatOffre
+MouvementStock ..> TypeMouvement
+Commande ..> StatutCommande
+SousCommande ..> StatutSousCommande
+Paiement ..> StatutPaiement
+EvenementSuivi ..> TypeEvenement
+
+note bottom of Commande
+  Compositions justifiées : une SousCommande n'existe pas
+  sans sa Commande, une LigneCommande pas sans sa SousCommande,
+  une LignePanier pas sans son Panier, un MouvementStock
+  et un EvenementSuivi pas sans leur Offre / Expedition.
+end note
+@enduml
