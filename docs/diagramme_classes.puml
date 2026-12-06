@@ -2,15 +2,55 @@
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 
-enum Role { CLIENT\nVENDEUR\nADMIN }
-enum StatutBoutique { EN_ATTENTE\nVALIDEE\nSUSPENDUE }
-enum EtatOffre { NEUF\nOCCASION }
-enum TypeMouvement { ENTREE\nSORTIE\nRESERVATION\nLIBERATION\nAJUSTEMENT }
-enum StatutCommande { EN_ATTENTE_PAIEMENT\nPAYEE\nEXPIREE\nANNULEE\nLIVREE }
-enum StatutSousCommande { EN_ATTENTE\nPAYEE\nEN_PREPARATION\nEXPEDIEE\nLIVREE\nANNULEE }
-enum StatutPaiement { INITIE\nREUSSI\nECHOUE\nREMBOURSE }
-enum TypeEvenement { PREPAREE\nEXPEDIEE\nEN_TRANSIT\nLIVREE\nECHEC }
-
+enum Role {
+  CLIENT
+  VENDEUR
+  ADMIN
+}
+enum StatutBoutique {
+  EN_ATTENTE
+  VALIDEE
+  SUSPENDUE
+}
+enum EtatOffre {
+  NEUF
+  OCCASION
+}
+enum TypeMouvement {
+  ENTREE
+  SORTIE
+  RESERVATION
+  LIBERATION
+  AJUSTEMENT
+}
+enum StatutCommande {
+  EN_ATTENTE_PAIEMENT
+  PAYEE
+  EXPIREE
+  ANNULEE
+  LIVREE
+}
+enum StatutSousCommande {
+  EN_ATTENTE
+  PAYEE
+  EN_PREPARATION
+  EXPEDIEE
+  LIVREE
+  ANNULEE
+}
+enum StatutPaiement {
+  INITIE
+  REUSSI
+  ECHOUE
+  REMBOURSE
+}
+enum TypeEvenement {
+  PREPAREE
+  EXPEDIEE
+  EN_TRANSIT
+  LIVREE
+  ECHEC
+}
 class Utilisateur {
   -id: Long
   -nom: String
