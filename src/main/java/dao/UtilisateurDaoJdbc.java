@@ -52,6 +52,17 @@ public class UtilisateurDaoJdbc implements UtilisateurDao {
         return chercher("SELECT " + COLONNES + " FROM utilisateur WHERE id = ?", id);
     }
 
+    @Override
+    public void changerRole(Connection c, long id, Role role) {
+        try (PreparedStatement ps = c.prepareStatement("UPDATE utilisateur SET role = ? WHERE id = ?")) {
+            ps.setString(1, role.name());
+            ps.setLong(2, id);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DaoException("Changement de role impossible", e);
+        }
+    }
+
     private Optional<Utilisateur> chercher(String sql, Object parametre) {
         try (Connection c = ConnectionPool.getInstance().obtenir();
              PreparedStatement ps = c.prepareStatement(sql)) {

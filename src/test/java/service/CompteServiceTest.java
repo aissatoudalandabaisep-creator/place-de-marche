@@ -3,6 +3,7 @@ package service;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dao.UtilisateurDao;
+import java.sql.Connection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -25,6 +26,7 @@ class CompteServiceTest {
             long seq = 0;
             public long creer(Utilisateur u) { u.setId(++seq); base.put(u.getEmail(), u); return seq; }
             public Optional<Utilisateur> trouverParEmail(String e) { return Optional.ofNullable(base.get(e)); }
+            public void changerRole(Connection c, long id, Role r) { }
             public Optional<Utilisateur> trouverParId(long id) {
                 return base.values().stream().filter(u -> u.getId() == id).findFirst();
             }

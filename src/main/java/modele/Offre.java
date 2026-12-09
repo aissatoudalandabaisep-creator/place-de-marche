@@ -73,4 +73,27 @@ public class Offre {
     /** EF-15 : l'offre est sous son seuil d'alerte. */
     public boolean estSousSeuil() { return stockDisponible() <= seuilAlerte; }
 
+    /** EF-13 : entree de stock (reapprovisionnement). */
+    public void entrer(int q) {
+        if (q <= 0) throw new ValidationException("quantite", "La quantite doit etre positive");
+        stockPhysique += q;
+    }
+
+    /** EF-13 : sortie de stock ; ne peut pas depasser le stock disponible (RG-03). */
+    public void sortir(int q) {
+        if (q <= 0) throw new ValidationException("quantite", "La quantite doit etre positive");
+        if (q > stockDisponible()) {
+            throw new StockInsuffisantException("Stock disponible insuffisant : " + stockDisponible() + " unite(s)");
+        }
+        stockPhysique -= q;
+    }
+
+    /** EF-13 : ajustement (inventaire) ; le stock physique ne peut pas passer sous le stock reserve (RG-03). */
+    public void ajusterA(int nouveauStock) {
+        if (nouveauStock < 0) throw new ValidationException("quantite", "Le stock ne peut pas etre negatif");
+        if (nouveauStock < stockReserve) {
+            throw new StockInsuffisantException("Le stock ne peut pas etre inferieur au stock reserve (" + stockReserve + ")");
+        }
+        stockPhysique = nouveauStock;
+    }
 }
