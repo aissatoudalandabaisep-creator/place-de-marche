@@ -3,9 +3,11 @@ package ui;
 import dao.UtilisateurDao;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import modele.Boutique;
+import modele.StatutBoutique;
 import modele.Utilisateur;
 import service.BoutiqueService;
 import service.CompteService;
@@ -16,8 +18,17 @@ public class FenetreAdmin extends JFrame {
     private final UtilisateurDao utilisateurDao;
     private final CompteService compteService;
 
+    private final JComboBox<String> filtreStatut = new JComboBox<>(
+        new String[]{
+            "Toutes les boutiques",
+            "En attente",
+            "Validées",
+            "Suspendues"
+        }
+    );
+
     private final DefaultTableModel modele = new DefaultTableModel(
-        new Object[]{"ID", "Boutique", "Proprietaire", "E-mail"}, 0
+        new Object[]{"ID", "Boutique", "Propriétaire", "E-mail", "Statut"}, 0
     ) {
         @Override
         public boolean isCellEditable(int row, int column) {
@@ -26,6 +37,10 @@ public class FenetreAdmin extends JFrame {
     };
 
     private final JTable tableau = new JTable(modele);
+
+    private final JButton boutonValider = new JButton("Valider");
+    private final JButton boutonSuspendre = new JButton("Suspendre");
+    private final JButton boutonReactiver = new JButton("Réactiver");
 
     public FenetreAdmin(
             Utilisateur utilisateur,
@@ -37,13 +52,13 @@ public class FenetreAdmin extends JFrame {
         this.boutiqueService = boutiqueService;
         this.utilisateurDao = utilisateurDao;
 
-        setTitle("Place de Marche - Administration");
-        setSize(850, 500);
+        setTitle("Place de Marché - Administration");
+        setSize(1000, 570);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
         construireInterface(utilisateur);
-        chargerDemandes();
+        chargerBoutiques();
     }
 
     private void construireInterface(Utilisateur utilisateur) {
@@ -54,29 +69,49 @@ public class FenetreAdmin extends JFrame {
         JLabel titre = new JLabel(
             "Tableau de bord administrateur - " + utilisateur.getNom()
         );
-        titre.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 20));
+        titre.setFont(new Font("Arial", Font.BOLD, 20));
 
-        principal.add(titre, BorderLayout.NORTH);
+        JPanel haut = new JPanel(new BorderLayout(10, 10));
+        haut.add(titre, BorderLayout.NORTH);
+
+        JPanel filtre = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        filtre.add(new JLabel("Filtrer par statut :"));
+        filtre.add(filtreStatut);
+
+        haut.add(filtre, BorderLayout.SOUTH);
+        principal.add(haut, BorderLayout.NORTH);
 
         tableau.setRowHeight(28);
         tableau.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tableau.setAutoCreateRowSorter(true);
 
         principal.add(new JScrollPane(tableau), BorderLayout.CENTER);
 
         JPanel boutons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 
         JButton actualiser = new JButton("Actualiser");
-        JButton valider = new JButton("Valider la boutique");
-        JButton deconnexion = new JButton("Se deconnecter");
+        JButton deconnexion = new JButton("Se déconnecter");
 
+        boutons.add(boutonValider);
+        boutons.add(boutonSuspendre);
+        boutons.add(boutonReactiver);
         boutons.add(actualiser);
-        boutons.add(valider);
         boutons.add(deconnexion);
 
         principal.add(boutons, BorderLayout.SOUTH);
 
-        actualiser.addActionListener(e -> chargerDemandes());
-        valider.addActionListener(e -> validerBoutique());
+        filtreStatut.addActionListener(e -> chargerBoutiques());
+        actualiser.addActionListener(e -> chargerBoutiques());
+
+        tableau.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                adapterBoutons();
+            }
+        });
+
+        boutonValider.addActionListener(e -> validerBoutique());
+        boutonSuspendre.addActionListener(e -> suspendreBoutique());
+        boutonReactiver.addActionListener(e -> reactiverBoutique());
 
         deconnexion.addActionListener(e -> {
             compteService.deconnecter();
@@ -85,14 +120,35 @@ public class FenetreAdmin extends JFrame {
         });
 
         add(principal);
+        adapterBoutons();
     }
 
-    private void chargerDemandes() {
+    private void chargerBoutiques() {
 
         modele.setRowCount(0);
 
         try {
-            for (Boutique boutique : boutiqueService.boutiquesEnAttente()) {
+            String choix = (String) filtreStatut.getSelectedItem();
+
+            java.util.List<Boutique> boutiques;
+
+            if ("En attente".equals(choix)) {
+                boutiques = boutiqueService.boutiquesParStatut(
+                    StatutBoutique.EN_ATTENTE
+                );
+            } else if ("Validées".equals(choix)) {
+                boutiques = boutiqueService.boutiquesParStatut(
+                    StatutBoutique.VALIDEE
+                );
+            } else if ("Suspendues".equals(choix)) {
+                boutiques = boutiqueService.boutiquesParStatut(
+                    StatutBoutique.SUSPENDUE
+                );
+            } else {
+                boutiques = boutiqueService.toutesLesBoutiques();
+            }
+
+            for (Boutique boutique : boutiques) {
 
                 Utilisateur proprietaire = utilisateurDao
                     .trouverParId(boutique.getProprietaireId())
@@ -101,70 +157,159 @@ public class FenetreAdmin extends JFrame {
                 modele.addRow(new Object[]{
                     boutique.getId(),
                     boutique.getNom(),
-                    proprietaire == null ? "Inconnu" : proprietaire.getNom(),
-                    proprietaire == null ? "" : proprietaire.getEmail()
+                    proprietaire == null
+                        ? "Inconnu" : proprietaire.getNom(),
+                    proprietaire == null
+                        ? "" : proprietaire.getEmail(),
+                    boutique.getStatut()
                 });
             }
 
-            if (modele.getRowCount() == 0) {
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Aucune boutique en attente de validation."
-                );
-            }
+            adapterBoutons();
 
         } catch (RuntimeException e) {
             JOptionPane.showMessageDialog(
                 this,
                 e.getMessage(),
-                "Erreur",
+                "Erreur de chargement",
                 JOptionPane.ERROR_MESSAGE
             );
         }
     }
 
-    private void validerBoutique() {
+    private void adapterBoutons() {
+
+        int ligne = tableau.getSelectedRow();
+
+        boutonValider.setEnabled(false);
+        boutonSuspendre.setEnabled(false);
+        boutonReactiver.setEnabled(false);
+
+        if (ligne == -1) {
+            return;
+        }
+
+        int ligneModele = tableau.convertRowIndexToModel(ligne);
+        String statut = String.valueOf(
+            modele.getValueAt(ligneModele, 4)
+        );
+
+        if (StatutBoutique.EN_ATTENTE.toString().equals(statut)) {
+            boutonValider.setEnabled(true);
+        } else if (StatutBoutique.VALIDEE.toString().equals(statut)) {
+            boutonSuspendre.setEnabled(true);
+        } else if (StatutBoutique.SUSPENDUE.toString().equals(statut)) {
+            boutonReactiver.setEnabled(true);
+        }
+    }
+
+    private Long boutiqueSelectionnee() {
 
         int ligne = tableau.getSelectedRow();
 
         if (ligne == -1) {
             JOptionPane.showMessageDialog(
                 this,
-                "Selectionnez une boutique dans la liste."
+                "Sélectionnez une boutique dans le tableau."
             );
-            return;
+            return null;
         }
 
-        long boutiqueId = ((Number) modele.getValueAt(ligne, 0)).longValue();
+        int ligneModele = tableau.convertRowIndexToModel(ligne);
 
-        int choix = JOptionPane.showConfirmDialog(
+        return ((Number) modele.getValueAt(ligneModele, 0)).longValue();
+    }
+
+    private boolean confirmer(String message) {
+
+        return JOptionPane.showConfirmDialog(
             this,
-            "Voulez-vous vraiment valider cette boutique ?",
+            message,
             "Confirmation",
             JOptionPane.YES_NO_OPTION
-        );
+        ) == JOptionPane.YES_OPTION;
+    }
 
-        if (choix != JOptionPane.YES_OPTION) {
+    private void validerBoutique() {
+
+        Long id = boutiqueSelectionnee();
+
+        if (id == null || !confirmer(
+            "Voulez-vous vraiment valider cette boutique ?")) {
             return;
         }
 
         try {
-            boutiqueService.valider(boutiqueId);
+            boutiqueService.valider(id);
 
             JOptionPane.showMessageDialog(
                 this,
-                "Boutique validee avec succes !"
+                "Boutique validée avec succès !"
             );
 
-            chargerDemandes();
+            chargerBoutiques();
 
         } catch (RuntimeException e) {
+            afficherErreur(e);
+        }
+    }
+
+    private void suspendreBoutique() {
+
+        Long id = boutiqueSelectionnee();
+
+        if (id == null || !confirmer(
+            "Voulez-vous vraiment suspendre cette boutique ?\n"
+            + "Toutes ses offres seront désactivées.")) {
+            return;
+        }
+
+        try {
+            boutiqueService.suspendre(id);
+
             JOptionPane.showMessageDialog(
                 this,
-                e.getMessage(),
-                "Erreur de validation",
-                JOptionPane.ERROR_MESSAGE
+                "Boutique suspendue avec succès !"
             );
+
+            chargerBoutiques();
+
+        } catch (RuntimeException e) {
+            afficherErreur(e);
         }
+    }
+
+    private void reactiverBoutique() {
+
+        Long id = boutiqueSelectionnee();
+
+        if (id == null || !confirmer(
+            "Voulez-vous vraiment réactiver cette boutique ?")) {
+            return;
+        }
+
+        try {
+            boutiqueService.reactiver(id);
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Boutique réactivée avec succès !"
+            );
+
+            chargerBoutiques();
+
+        } catch (RuntimeException e) {
+            afficherErreur(e);
+        }
+    }
+
+    private void afficherErreur(RuntimeException e) {
+
+        JOptionPane.showMessageDialog(
+            this,
+            e.getMessage(),
+            "Erreur",
+            JOptionPane.ERROR_MESSAGE
+        );
     }
 }
