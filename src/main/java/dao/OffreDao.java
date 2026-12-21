@@ -10,6 +10,8 @@ import modele.Offre;
 public interface OffreDao {
     long creer(Connection c, Offre offre);
     Optional<Offre> trouverParId(Connection c, long id);
+    /** RG-07 (verrouillage pessimiste) : SELECT ... FOR UPDATE, a utiliser dans une transaction. */
+    Optional<Offre> trouverParIdPourMiseAJour(Connection c, long id);
     Optional<Offre> trouverParProduitBoutiqueEtat(Connection c, long produitId, long boutiqueId, EtatOffre etat);
     List<Offre> listerParBoutique(Connection c, long boutiqueId);
     void changerPrix(Connection c, long id, BigDecimal prix);

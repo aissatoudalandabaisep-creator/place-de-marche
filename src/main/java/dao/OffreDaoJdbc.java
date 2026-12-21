@@ -54,6 +54,18 @@ public class OffreDaoJdbc implements OffreDao {
     }
 
     @Override
+    public Optional<Offre> trouverParIdPourMiseAJour(Connection c, long id) {
+        try (PreparedStatement ps = c.prepareStatement("SELECT " + COLONNES + " FROM offre WHERE id = ? FOR UPDATE")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(mapper(rs)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new DaoException("Verrouillage de l'offre impossible", e);
+        }
+    }
+
+    @Override
     public Optional<Offre> trouverParProduitBoutiqueEtat(Connection c, long produitId, long boutiqueId, EtatOffre etat) {
         String sql = "SELECT " + COLONNES + " FROM offre WHERE produit_id = ? AND boutique_id = ? AND etat = ?";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
