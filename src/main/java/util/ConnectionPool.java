@@ -20,6 +20,7 @@ public final class ConnectionPool {
 
     private final BlockingQueue<Connection> libres;
     private final int taille;
+    private volatile boolean ferme = false;
 
     private ConnectionPool(String url, String user, String mdp, int taille) throws SQLException {
         this.taille = taille;
@@ -34,7 +35,7 @@ public final class ConnectionPool {
             try {
                 instance = new ConnectionPool(
                         Config.get("db.url"), Config.get("db.user"),
-                        Config.get("db.password"), Config.getInt("db.pool.taille"));
+                        Config.get("db.password"), Config.getInt("db.pool.taille")); // votre ligne 37
             } catch (SQLException e) {
                 throw new IllegalStateException("Creation du pool impossible : " + e.getMessage(), e);
             }
@@ -44,42 +45,87 @@ public final class ConnectionPool {
 
     /** Emprunte une connexion (attend jusqu'a 5 s si le pool est vide). */
     public Connection obtenir() throws SQLException {
+        if (ferme) {
+            throw new SQLException("Le pool est ferme");
+        }
         try {
             Connection reelle = libres.poll(5, TimeUnit.SECONDS);
             if (reelle == null) {
                 throw new SQLException("Pool epuise : aucune connexion libre apres 5 s");
             }
-            return (Connection) Proxy.newProxyInstance(
-                    Connection.class.getClassLoader(),
-                    new Class<?>[] { Connection.class },
-                    (proxy, methode, args) -> {
-                        if (methode.getName().equals("close")) {
-                            if (!reelle.getAutoCommit()) {
-                                reelle.rollback();
-                                reelle.setAutoCommit(true);
-                            }
-                            libres.offer(reelle);
-                            return null;
-                        }
-                        try {
-                            return methode.invoke(reelle, args);
-                        } catch (InvocationTargetException e) {
-                            throw e.getCause();
-                        }
-                    });
+            return envelopper(reelle);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new SQLException("Attente de connexion interrompue", e);
         }
     }
 
-    /** Ferme reellement toutes les connexions libres (a appeler a l'arret de l'application). */
+    /** Proxy dont close() rend la connexion au pool, une seule fois. */
+    private Connection envelopper(Connection reelle) {
+        boolean[] rendue = { false };
+        return (Connection) Proxy.newProxyInstance(
+                Connection.class.getClassLoader(),
+                new Class<?>[] { Connection.class },
+                (proxy, methode, args) -> {
+                    switch (methode.getName()) {
+                        case "close":
+                            synchronized (rendue) {
+                                if (!rendue[0]) {
+                                    rendue[0] = true;
+                                    rendre(reelle);
+                                }
+                            }
+                            return null;
+                        case "isClosed":
+                            return rendue[0] || reelle.isClosed();
+                        case "equals":
+                            return proxy == args[0];
+                        case "hashCode":
+                            return System.identityHashCode(proxy);
+                        default:
+                            if (rendue[0]) {
+                                throw new SQLException("Connexion deja rendue au pool");
+                            }
+                            try {
+                                return methode.invoke(reelle, args);
+                            } catch (InvocationTargetException e) {
+                                throw e.getCause();
+                            }
+                    }
+                });
+    }
+
+    private synchronized void rendre(Connection reelle) throws SQLException {
+        if (ferme) {
+            reelle.close();
+            return;
+        }
+        try {
+            if (!reelle.getAutoCommit()) {
+                reelle.rollback();
+                reelle.setAutoCommit(true);
+            }
+        } finally {
+            libres.offer(reelle);
+        }
+    }
+
+    /** Ferme le pool : les connexions empruntees seront fermees a leur retour. */
     public synchronized void fermer() {
+        ferme = true;
         Connection c;
         while ((c = libres.poll()) != null) {
-            try { c.close(); } catch (SQLException ignore) { }
+            try {
+                c.close();
+            } catch (SQLException e) {
+                System.err.println("Erreur de fermeture : " + e.getMessage());
+            }
         }
-        instance = null;
+        synchronized (ConnectionPool.class) {
+            if (instance == this) {
+                instance = null;
+            }
+        }
     }
 
     public int getTaille() { return taille; }
