@@ -1,14 +1,45 @@
 package service;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import modele.*;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import service.Fakes.*;
+
+import modele.AccesRefuseException;
+import modele.Adresse;
+import modele.Boutique;
+import modele.Categorie;
+import modele.Commande;
+import modele.EtatOffre;
+import modele.LigneCommande;
+import modele.Offre;
+import modele.Panier;
+import modele.Produit;
+import modele.RegleMetierException;
+import modele.Role;
+import modele.SousCommande;
+import modele.StatutBoutique;
+import modele.StatutCommande;
+import modele.StatutSousCommande;
+import modele.StockInsuffisantException;
+import modele.TypeMouvement;
+import modele.Utilisateur;
+import modele.ValidationException;
+import service.Fakes.AdresseDaoMem;
+import service.Fakes.BoutiqueDaoMem;
+import service.Fakes.CategorieDaoMem;
+import service.Fakes.CommandeDaoMem;
+import service.Fakes.MouvementDaoMem;
+import service.Fakes.OffreDaoMem;
+import service.Fakes.PanierDaoMem;
+import service.Fakes.ParametreDaoMem;
+import service.Fakes.ProduitDaoMem;
 import util.Session;
 
 /** EF-16 a EF-19, RG-04, RG-05, RG-06, RG-08, RG-09, RG-11, RG-12 avec des DAO en memoire. */
@@ -284,7 +315,6 @@ class CommandeServiceTest {
         commandeService.passerCommande(adresseFatou.getId());
         Utilisateur awa = utilisateur(3, "Awa", Role.VENDEUR);
         Session.ouvrir(awa);
-        BoutiqueService unused = null;
         List<SousCommande> vues = commandeService.mesSousCommandes(0, 50);
         assertEquals(1, vues.size());
         assertEquals(offreAwa.getBoutiqueId(), vues.get(0).getBoutiqueId());
